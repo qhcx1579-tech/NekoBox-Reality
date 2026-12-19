@@ -1,0 +1,7 @@
+NekoBox Reality for Android
+Independent, unofficial modification of https://github.com/MatsuriDayo/NekoBoxForAndroid
+Modified on 2026-12-19. Changes include REALITY compatibility, XHTTP integration,
+exit IP validation and localized UI fixes. No upstream endorsement is implied.
+Source and build instructions: https://github.com/qhcx1579-tech/NekoBox-Reality
+See LICENSE and COPYING for the main program, LICENSE.sing-box for the modified
+sing-box core, and LICENSE.xray for the separate Xray helper's Xray dependency.

@@ -26,6 +26,36 @@ class XhttpTest {
         xhttpExtra = "{\"noSSEHeader\":true}"
     }
 
+    @Test fun realityLinksDefaultToChromeAndRespectExplicitFingerprints() {
+        val key = Base64.getUrlEncoder().withoutPadding().encodeToString(
+            ByteArray(32).also { SecureRandom().nextBytes(it) }
+        )
+        for (transport in listOf("tcp", "xhttp")) {
+            for (fp in listOf("", "chrome", "firefox")) {
+                val link = "vless://${UUID.randomUUID()}@proxy.example:443?type=$transport" +
+                    "&security=reality&sni=tls.example&pbk=$key&sid=1234" +
+                    (if (fp.isEmpty()) "" else "&fp=$fp")
+                val imported = parseV2Ray(link) as VMessBean
+                imported.initializeDefaultValues()
+                val bean = KryoConverters.deserialize(VMessBean(), KryoConverters.serialize(imported))
+                assertEquals(key, bean.realityPubKey)
+                assertEquals(transport, bean.type)
+                val expected = fp.ifEmpty { "chrome" }
+                if (transport == "tcp") {
+                    // Avoid accessing Android's global preferences in this JVM-only test.
+                    bean.allowInsecure = true
+                    assertEquals(expected, buildSingBoxOutboundTLS(bean)?.utls?.fingerprint)
+                } else {
+                    bean.finalAddress = "127.0.0.1"
+                    bean.finalPort = 34567
+                    val config = JsonParser.parseString(bean.buildXhttpConfig(23456)).asJsonObject
+                    val stream = config.getAsJsonArray("outbounds")[0].asJsonObject.getAsJsonObject("streamSettings")
+                    assertEquals(expected, stream.getAsJsonObject("realitySettings")["fingerprint"].asString)
+                }
+            }
+        }
+    }
+
     @Test fun shareLinkAndStorageKeepXhttpParameters() {
         val original = node()
         val imported = parseV2Ray(original.toUriVMessVLESSTrojan(false)) as VMessBean

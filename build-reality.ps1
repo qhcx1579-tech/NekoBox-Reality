@@ -9,8 +9,8 @@ param(
     [string]$MobileBin,
     [string]$OutputDirectory,
     [string]$SigningDirectory,
-    [string]$VersionName = '1.4.2-reality-11',
-    [int]$VersionCode = 240
+    [string]$VersionName = '1.4.2-reality-12',
+    [int]$VersionCode = 241
 )
 
 $ErrorActionPreference = 'Stop'

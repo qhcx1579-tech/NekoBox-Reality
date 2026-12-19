@@ -104,23 +104,30 @@ func TestXhttpThroughProtectedMapping(t *testing.T) {
 		t.Skip("set XHTTP_TEST_BINARY and XHTTP_TEST_CONFIG_DIR after the Android JVM tests")
 	}
 	for _, tc := range []struct {
-		security, mode string
-		obfuscate      bool
+		security, mode         string
+		obfuscate, classicOnly bool
 	}{
-		{"none", "packet-up", false},
-		{"tls", "auto", false},
-		{"tls", "stream-up", false},
-		{"tls", "stream-one", false},
-		{"reality", "auto", false},
-		{"reality", "auto", true},
-		{"reality", "auto-legacy-padding", true},
+		{"none", "packet-up", false, false},
+		{"tls", "auto", false, false},
+		{"tls", "stream-up", false, false},
+		{"tls", "stream-one", false, false},
+		{"reality", "auto", false, false},
+		{"reality", "auto", false, true},
+		{"reality", "auto", true, false},
+		{"reality", "auto-legacy-padding", true, false},
 	} {
-		t.Run(fmt.Sprintf("%s/%s/obfs=%t", tc.security, tc.mode, tc.obfuscate), func(t *testing.T) {
+		t.Run(fmt.Sprintf("%s/%s/obfs=%t/classicOnly=%t", tc.security, tc.mode, tc.obfuscate, tc.classicOnly), func(t *testing.T) {
 			cert, certPEM, keyPEM := certificate(t)
 			target := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
 			target.EnableHTTP2 = true
 			target.Config.ErrorLog = log.New(io.Discard, "", 0)
 			target.TLS = &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{cert}}
+			if tc.security == "reality" {
+				target.TLS.CurvePreferences = []tls.CurveID{tls.X25519}
+				if !tc.classicOnly {
+					target.TLS.CurvePreferences = append(target.TLS.CurvePreferences, tls.X25519MLKEM768)
+				}
+			}
 			target.StartTLS()
 			defer target.Close()
 			payload := bytes.Repeat([]byte("XHTTP verified\n"), 4096)
@@ -210,7 +217,7 @@ func TestXhttpThroughProtectedMapping(t *testing.T) {
 			stream["xhttpSettings"] = map[string]any{"host": "cdn.example", "path": "/transport/", "mode": strings.TrimSuffix(tc.mode, "-legacy-padding"), "extra": clientExtra}
 			if tc.security == "reality" {
 				delete(stream, "tlsSettings")
-				stream["realitySettings"] = map[string]any{"serverName": "localhost", "fingerprint": "chrome", "password": base64.RawURLEncoding.EncodeToString(serverKey.PublicKey().Bytes()), "shortId": "1234"}
+				stream["realitySettings"] = map[string]any{"show": true, "serverName": "localhost", "fingerprint": "chrome", "password": base64.RawURLEncoding.EncodeToString(serverKey.PublicKey().Bytes()), "shortId": "1234"}
 			} else if tc.security == "tls" {
 				stream["tlsSettings"] = map[string]any{"serverName": "localhost", "allowInsecure": false, "certificates": []any{map[string]any{"usage": "verify", "certificate": strings.Split(certPEM, "\n")}}}
 			} else {
@@ -224,10 +231,25 @@ func TestXhttpThroughProtectedMapping(t *testing.T) {
 				t.Fatal(err)
 			}
 			cmd := exec.Command(binary, "-config", configPath)
+			// Only capture ephemeral test diagnostics. Never print key material.
+			var diagnostics bytes.Buffer
+			if tc.security == "reality" {
+				cmd.Stdout = &diagnostics
+			}
 			if err = cmd.Start(); err != nil {
 				t.Fatal(err)
 			}
-			defer func() { cmd.Process.Kill(); cmd.Wait() }()
+			defer func() {
+				cmd.Process.Kill()
+				cmd.Wait()
+				if tc.security == "reality" && !t.Failed() {
+					const marker = "is using X25519MLKEM768 for TLS' communication: "
+					if !bytes.Contains(diagnostics.Bytes(), []byte(fmt.Sprint(marker, !tc.classicOnly))) ||
+						bytes.Contains(diagnostics.Bytes(), []byte(fmt.Sprint(marker, tc.classicOnly))) {
+						t.Errorf("expected XHTTP REALITY hybrid exchange=%t", !tc.classicOnly)
+					}
+				}
+			}()
 			socksAddress := fmt.Sprintf("127.0.0.1:%d", socksPort)
 			for deadline := time.Now().Add(5 * time.Second); ; {
 				probe, dialErr := net.DialTimeout("tcp", socksAddress, 100*time.Millisecond)

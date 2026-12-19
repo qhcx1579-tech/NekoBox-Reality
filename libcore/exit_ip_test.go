@@ -11,6 +11,7 @@ import (
 
 func TestParseExitIP(t *testing.T) {
 	for body, expected := range map[string]string{
+		`{"ip":"::ffff:1.1.1.1","countryCode":"AU"}`:                       "1.1.1.1\nAU",
 		`{"ip":"1.1.1.1","countryCode":"AU","asn":13335,"city":"ignored"}`: "1.1.1.1\nAU",
 		`{"ip":"2606:4700:4700::1111","countryCode":"US"}`:                 "2606:4700:4700::1111\nUS",
 	} {
@@ -19,6 +20,9 @@ func TestParseExitIP(t *testing.T) {
 		}
 	}
 	for _, body := range []string{
+		`{"ip":"2606:4700:4700::1111%eth0","countryCode":"US"}`,
+		`{"ip":"100.64.0.1","countryCode":"US"}`,
+		`{"ip":"::ffff:100.127.255.255","countryCode":"US"}`,
 		`<html>error</html>`, `{"ip":"127.0.0.1","countryCode":"US"}`,
 		`{"ip":"10.0.0.1","countryCode":"US"}`, `{"ip":"example.com","countryCode":"US"}`,
 		`{"ip":"1.1.1.1","countryCode":"bad"}`, `{"ip":"::1","countryCode":"US"}`,

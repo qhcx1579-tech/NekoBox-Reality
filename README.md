@@ -1,5 +1,7 @@
 # NekoBox Reality for Android
 
+独立维护的非官方修改版，基于 [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid)。本项目由独立维护者发布，未经上游官方背书。修改日期与内容见[更新记录](CHANGELOG.md)。
+
 An Android proxy client with VLESS XHTTP and REALITY support.
 
 支持 VLESS XHTTP 与 REALITY 的 Android 代理客户端。
@@ -13,6 +15,7 @@ An Android proxy client with VLESS XHTTP and REALITY support.
 - On-demand proxy exit IP and country lookup using IPPure over HTTPS; query results are not saved.
 
 - 支持 VLESS TCP + REALITY 和 XHTTP。
+- TCP + REALITY 与 XHTTP + REALITY 在 Chrome 指纹下均可协商 TLS 1.3 混合密钥交换 X25519MLKEM768。实际结果取决于服务端和目标站点，仍可能使用普通 X25519。连接成功本身不能证明启用了混合密钥交换。
 - 支持订阅导入、分流规则、分应用代理和流量统计。
 - 提供 ARM64 安装包，原生库支持 16 KB 对齐。
 - 支持通过 IPPure HTTPS 手动查询代理出口 IP 和国家/地区，查询结果不保存。
@@ -30,6 +33,8 @@ An Android proxy client with VLESS XHTTP and REALITY support.
 1. 安装适合设备架构的 APK。
 2. 导入订阅或节点链接。
 3. 确认传输协议和安全设置与服务端一致，再启动连接。
+
+扫码或订阅导入标准 VLESS REALITY 链接时，未指定 `fp` 默认使用 `chrome`，指定了指纹则保留原值。每次新建 TLS 连接时自动协商密钥交换组，导入时无需探测目标站。若希望使用混合密钥交换，建议使用已验证的 `chrome` 指纹。其他指纹可能不提供该组，服务端也可能选择普通 X25519。
 
 For XHTTP, keep Host, path, mode, and any custom parameters consistent with the server.
 
@@ -59,7 +64,7 @@ TCP + REALITY 使用 sing-box，其 REALITY 握手声明版本为 `1.8.1`。服�
 
 This is an independent derivative of [NekoBox for Android](https://github.com/MatsuriDayo/NekoBoxForAndroid), distributed under the project's [GPL-3.0 license](LICENSE). Original copyright and author information are retained.
 
-本项目基于 NekoBox for Android 独立开发，保留原项目的版权、作者信息及 GPL-3.0 许可证。
+主程序沿用上游 GPL-3.0-or-later 许可，保留原项目的版权和作者信息。[GPLv3 全文](app/src/main/assets/COPYING)。各依赖按其各自许可处理。
 
 - [SagerNet/sing-box](https://github.com/SagerNet/sing-box)
 - [XTLS/Xray-core](https://github.com/XTLS/Xray-core) · [MPL-2.0 license](xray-helper/LICENSE.xray)

@@ -6,6 +6,8 @@ import (
 	"net/netip"
 )
 
+var sharedCarrierSpace = netip.MustParsePrefix("100.64.0.0/10")
+
 func parseExitIP(body string) (string, error) {
 	var info struct {
 		IP          string `json:"ip"`
@@ -15,7 +17,11 @@ func parseExitIP(body string) (string, error) {
 		return "", errors.New("exit_ip_invalid_response")
 	}
 	ip, err := netip.ParseAddr(info.IP)
-	if err != nil || !ip.IsGlobalUnicast() || ip.IsPrivate() {
+	if err != nil || ip.Zone() != "" {
+		return "", errors.New("exit_ip_invalid_response")
+	}
+	ip = ip.Unmap()
+	if !ip.IsGlobalUnicast() || ip.IsPrivate() || sharedCarrierSpace.Contains(ip) {
 		return "", errors.New("exit_ip_invalid_response")
 	}
 	cc := info.CountryCode

@@ -26,12 +26,24 @@ import (
 	"testing"
 	"time"
 
+	utls "github.com/metacubex/utls"
 	"github.com/sagernet/sing-box/option"
 )
 
 // Set XRAY_TEST_BINARY to an official Xray binary. Everything else, including
 // the REALITY TLS camouflage destination and HTTP destination, stays on loopback.
 func TestRealityXrayEndToEnd(t *testing.T) {
+	for _, group := range []utls.CurveID{utls.X25519MLKEM768, utls.X25519} {
+		t.Run(group.String(), func(t *testing.T) {
+			testRealityGroup(t, group, stdtls.CurveID(group))
+		})
+	}
+	t.Run("both", func(t *testing.T) {
+		testRealityGroup(t, utls.X25519MLKEM768, stdtls.X25519, stdtls.CurveID(utls.X25519MLKEM768))
+	})
+}
+
+func testRealityGroup(t *testing.T, group utls.CurveID, offered ...stdtls.CurveID) {
 	binary := os.Getenv("XRAY_TEST_BINARY")
 	if binary == "" {
 		t.Skip("XRAY_TEST_BINARY is required for the external-core integration test")
@@ -54,8 +66,9 @@ func TestRealityXrayEndToEnd(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	target.TLS = &stdtls.Config{
-		MinVersion:   stdtls.VersionTLS13,
-		Certificates: []stdtls.Certificate{{Certificate: [][]byte{der}, PrivateKey: certKey}},
+		CurvePreferences: offered,
+		MinVersion:       stdtls.VersionTLS13,
+		Certificates:     []stdtls.Certificate{{Certificate: [][]byte{der}, PrivateKey: certKey}},
 	}
 	target.StartTLS()
 	defer target.Close()
@@ -151,6 +164,14 @@ func TestRealityXrayEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	hello := tunnel.(*realityClientConnWrapper).HandshakeState.ServerHello
+	if hello == nil {
+		t.Fatal("missing ServerHello")
+	}
+	if hello.ServerShare.Group != group {
+		t.Fatalf("expected %v, negotiated %v", group, hello.ServerShare.Group)
+	}
+	t.Logf("REALITY negotiated %v", hello.ServerShare.Group)
 	destPort := destination.Listener.Addr().(*net.TCPAddr).Port
 	request := append([]byte{0}, uuid[:]...)
 	request = append(request, 0, 1, byte(destPort>>8), byte(destPort), 1, 127, 0, 0, 1)
